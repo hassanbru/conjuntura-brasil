@@ -2,8 +2,8 @@ name: Atualizar Dashboard de Conjuntura
 
 on:
   schedule:
-    - cron: "17 11 * * *" # Diariamente às 08h17 (BRT)
-    - cron: "43 13 * * *" # Backup diário às 10h43 (BRT)
+    - cron: "0 10 * * *" # Diariamente às 07h00 (BRT)
+    - cron: "0 22 * * *" # Diariamente às 19h00 (BRT)
   workflow_dispatch:
 
 permissions:
@@ -30,9 +30,19 @@ jobs:
           FORCAR_ATUALIZACAO: "false"
         run: Rscript gerar_dashboard.R
 
+      - name: Verificar HTML gerado
+        run: |
+          test -f docs/index.html || (echo "docs/index.html não foi gerado" && exit 1)
+
       - name: Publicar docs/index.html
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/index.html cache/
-          git diff --cached --quiet || (git commit -m "chore: atualiza dados do dashboard" && git push)
+          if git diff --cached --quiet; then
+            echo "Nada mudou — nenhum commit criado."
+            exit 0
+          fi
+          git commit -m "chore: atualiza dados do dashboard"
+          git pull --rebase origin "${GITHUB_REF_NAME:-main}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME:-main}"
