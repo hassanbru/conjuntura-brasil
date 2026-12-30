@@ -27,7 +27,7 @@ jobs:
 
       - name: Gerar dashboard HTML
         env:
-          FORCAR_ATUALIZACAO: "true"
+          FORCAR_ATUALIZACAO: "false"
         run: Rscript gerar_dashboard.R
 
       - name: Publicar docs/index.html
