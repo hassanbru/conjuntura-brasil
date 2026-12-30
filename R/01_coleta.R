@@ -1,8 +1,10 @@
 # =========================================================================
 # 01_COLETA.R — Coleta incremental por série em fontes primárias
 # (BCB/SGS, Focus OData, FRED, Yahoo Finance via quantmod) com fallback
-# automático para Ipeadata e preservação do cache em caso de falha/503.
+# automático para Ipeadata e preservação do cache em caso de falha/403/503.
 # =========================================================================
+
+UA_BROWSER <- "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 coletar_bcb_sgs <- function(codigo, data_inicio) {
   if (is.na(codigo) || grepl("VERIFICAR", codigo)) return(NULL)
@@ -10,10 +12,25 @@ coletar_bcb_sgs <- function(codigo, data_inicio) {
     "https://api.bcb.gov.br/dados/serie/bcdata.sgs.%s/dados?formato=json&dataInicial=%s",
     codigo, format(data_inicio, "%d/%m/%Y")
   )
-  resp <- httr::RETRY("GET", url, httr::timeout(20), times = 3, pause_base = 1, terminate_on = c(400, 404))
-  if (httr::status_code(resp) != 200) return(NULL)
+  resp <- tryCatch(
+    httr::RETRY(
+      "GET",
+      url,
+      httr::user_agent(UA_BROWSER),
+      httr::add_headers(
+        "Accept"          = "application/json, text/plain, */*",
+        "Accept-Language" = "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7"
+      ),
+      httr::timeout(20),
+      times        = 2,
+      pause_base   = 1,
+      terminate_on = c(400, 403, 404)
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(resp) || httr::status_code(resp) != 200) return(NULL)
   txt <- httr::content(resp, as = "text", encoding = "UTF-8")
-  df <- jsonlite::fromJSON(txt)
+  df <- tryCatch(jsonlite::fromJSON(txt), error = function(e) NULL)
   if (!is.data.frame(df) || nrow(df) == 0) return(NULL)
   tibble(
     date  = as.Date(df$data, format = "%d/%m/%Y"),
@@ -89,7 +106,19 @@ coletar_focus_anual <- function() {
     "&%24orderby=Data%20desc&%24top=300&%24format=json"
   )
   resp <- tryCatch(
-    httr::RETRY("GET", url, httr::timeout(20), times = 3, pause_base = 1, terminate_on = c(400, 404)),
+    httr::RETRY(
+      "GET",
+      url,
+      httr::user_agent(UA_BROWSER),
+      httr::add_headers(
+        "Accept"          = "application/json, text/plain, */*",
+        "Accept-Language" = "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7"
+      ),
+      httr::timeout(20),
+      times        = 2,
+      pause_base   = 1,
+      terminate_on = c(400, 403, 404)
+    ),
     error = function(e) NULL
   )
   if (is.null(resp) || httr::status_code(resp) != 200) return(tibble())
@@ -206,6 +235,8 @@ executar_coleta <- function(tabela_mestre, config_pais, dir_cache = "cache", for
     } else {
       message(sprintf("  [PULADA] %-16s (sem dado / A VERIFICAR)", r$code))
     }
+
+    Sys.sleep(0.4)
   }
 
   # Mescla: mantém tudo do cache que NÃO foi atualizado com sucesso agora
