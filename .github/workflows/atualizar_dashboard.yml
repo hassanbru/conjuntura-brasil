@@ -2,7 +2,8 @@ name: Atualizar Dashboard de Conjuntura
 
 on:
   schedule:
-    - cron: "17 11 * * *" # Diariamente às 08h17 (BRT) - minuto quebrado p/ evitar fila
+    - cron: "17 11 * * *" # Diariamente às 08h17 (BRT)
+    - cron: "43 13 * * *" # Backup diário às 10h43 (BRT)
   workflow_dispatch:
 
 permissions:
